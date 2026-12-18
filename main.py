@@ -53,4 +53,6 @@ def get_pokemon_image(name):
     url = poke.get_image_url(name)
     return redirect(url) #type: ignore
 
-app.run(debug=True)
+
+if __name__ == "__main__":
+    app.run(debug=True)

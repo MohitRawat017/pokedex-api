@@ -1,7 +1,10 @@
-import pandas as pd 
-import json
-data = pd.read_csv('d:/vs code/ml/projects/project_2/All_Pokemon.csv')
-evolution_data = pd.read_csv('d:/vs code/ml/projects/project_2/Pokemon_Evolution_Database.csv')
+from pathlib import Path
+
+import pandas as pd
+
+BASE_DIR = Path(__file__).resolve().parent
+data = pd.read_csv(BASE_DIR / 'All_Pokemon.csv')
+evolution_data = pd.read_csv(BASE_DIR / 'Pokemon_Evolution_Database.csv')
 
 def pokedex():
     pokedex = data[['Name','Type 1','Type 2','Abilities','Generation','Final Evolution','Catch Rate','Legendary','Mega Evolution']]
