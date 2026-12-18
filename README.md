@@ -12,6 +12,8 @@ pokedex-api/
 ├── All_Pokemon.csv                # Pokémon dataset (types, stats, matchups, ...)
 ├── Pokemon_Evolution_Database.csv # Evolution chains keyed by Name
 ├── pokemon.ipynb                  # Data exploration notebook
+├── tests/
+│   └── test_pokedex_api.py        # Flask test_client regression tests
 ├── requirements.txt
 └── README.md
 ```
@@ -19,7 +21,7 @@ pokedex-api/
 ## Requirements and setup
 
 - Python 3.x
-- Flask, pandas, requests (see `requirements.txt`)
+- Flask and pandas (see `requirements.txt`)
 
 ```bash
 git clone https://github.com/MohitRawat017/pokedex-api.git
@@ -37,16 +39,19 @@ so you can start the server from any working directory.
 
 ## Endpoints
 
+All JSON endpoints return `application/json`. Unknown Pokémon names return
+HTTP `404` with a JSON error payload.
+
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/pokedex` | All Pokémon records as JSON: `Name`, `Type 1`, `Type 2`, `Abilities`, `Generation`, `Final Evolution`, `Catch Rate`, `Legendary`, `Mega Evolution` |
-| `GET` | `/legendary` | Same fields, only rows where `Legendary == 1` |
+| `GET` | `/pokedex` | All Pokémon records as a JSON array (`Name`, `Type 1`, `Type 2`, `Abilities`, `Generation`, `Final Evolution`, `Catch Rate`, `Legendary`, `Mega Evolution`) |
+| `GET` | `/legendary` | Same fields as `/pokedex`, filtered to rows where `Legendary == 1` |
 | `GET` | `/strength/<pokemon>` | Stats for one Pokémon (`Name`, `Abilities`, `HP`, `Att`, `Spa`, `Spd`, `BST`, `Mean`), case-insensitive; `404` if not found |
-| `GET` | `/compare/<poke1>/<poke2>` | `{ "poke1": <stats or null>, "poke2": <stats or null> }` |
+| `GET` | `/compare/<poke1>/<poke2>` | `{ "poke1": <stats>, "poke2": <stats> }`; `404` with `"error"` and `null` for any missing Pokémon |
 | `GET` | `/evolution/<name>` | Evolution record (`Name`, `Evolution`) from the evolution CSV; `404` if not found |
-| `GET` | `/weakness/<name>` | `{ "weaknesses": [{Type, Effectiveness}], "counter_pokemons": [{Name, Type 1, Type 2}] }`; types with effectiveness >= 2.0 are listed as weaknesses |
+| `GET` | `/weakness/<name>` | `{ "weaknesses": [{Type, Effectiveness}], "counter_pokemons": [{Name, Type 1, Type 2}] }` for types with effectiveness >= `2.0`; `404` if not found |
 | `GET` | `/leaderboard/` | All Pokémon stats sorted by `Mean` descending (note the trailing slash) |
-| `GET` | `/pokemon/<name>/image` | Redirects to the Pokémon sprite URL on the PokeAPI GitHub sprites repo |
+| `GET` | `/pokemon/<name>/image` | Redirects (`302`) to the PokeAPI GitHub sprite URL by default, or returns `200` JSON `{"name", "image_url"}` when `?format=json` or `Accept: application/json` is sent; `404` if not found |
 
 ### Examples
 
@@ -58,12 +63,9 @@ curl http://localhost:5000/compare/Pikachu/Charizard
 curl http://localhost:5000/evolution/Pikachu
 curl http://localhost:5000/weakness/Pikachu
 curl http://localhost:5000/leaderboard/
+curl -i http://localhost:5000/pokemon/Pikachu/image
+curl "http://localhost:5000/pokemon/Pikachu/image?format=json"
 ```
-
-Response shapes vary: `/pokedex` and `/leaderboard/` return JSON arrays as
-strings (Flask serves strings as `text/html` unless wrapped in `jsonify`),
-`/compare` returns a JSON object whose values are stat objects (or `null`), and
-the other routes return JSON responses.
 
 ## Dataset
 
@@ -72,21 +74,22 @@ status, and type-effectiveness columns (`Against Fire`, `Against Water`, ...).
 `Pokemon_Evolution_Database.csv` has `Name` and an `Evolution` string
 representation of the chain. The datasets are committed with the repo.
 
+## Tests
+
+Run the Flask test-client regression suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Known limitations
 
-- **Learning project:** the code favors clarity over production hardening.
-- **Error handling:** `GET /compare/...` returns `null` for an unknown name
-  instead of a `404`; `GET /weakness/<name>` returns `200` with empty lists for
-  an unknown name.
-- **Image redirect:** `GET /pokemon/<name>/image` calls `redirect(None)` when the
-  name is not found, which returns a 302 with no external `Location` instead of
-  a clean `404`.
-- **No tests:** there is no automated test suite.
-- **Companion client:** the separate `pokeAPI-consumer-backend-using-flask-` repo
-  expects JSON `{ "image_url": ... }` from the image endpoint, while this API
-  redirects to the sprite URL.
-- **Image route note:** names are matched case-insensitively with `-` replaced
-  by spaces.
+- **Learning project:** the server runs in Flask debug mode when invoked via
+  `python main.py`.
+- **Image route lookup:** names are matched case-insensitively first, then with
+  `-` replaced by spaces as a fallback (so both `Ho-Oh` and `Mr-Mime` work).
+- **Evolution payload format:** `Evolution` is returned as the raw string from
+  `Pokemon_Evolution_Database.csv` rather than a parsed nested graph.
 - **License:** this project is for educational purposes; no license file is
   included.
 
